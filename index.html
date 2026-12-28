@@ -24,12 +24,6 @@ fieldset{border:0;margin:0 0 22px;padding:0}
 button{font:inherit;cursor:pointer}
 fieldset:disabled{opacity:.45}
 fieldset:disabled .opt{cursor:default}
-.opt .del{margin-left:auto;padding:6px 4px;border:0;background:none;color:var(--sub);font-size:15px;font-weight:400;text-decoration:underline}
-#more{width:100%;min-height:52px;border:1.5px dashed #b9b3a8;border-radius:12px;background:none;color:var(--sub)}
-#add{display:flex;gap:8px}
-#add input{flex:1;min-width:0;height:52px;padding:0 14px;font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:12px}
-#add button{padding:0 20px;border:0;border-radius:12px;background:var(--main);color:#fff;font-weight:700}
-#add button:disabled{opacity:.45}
 .hint{margin:-4px 0 10px;color:var(--sub);font-size:15px}
 #cancel{display:block;margin:0 auto;padding:10px;border:0;background:none;color:var(--sub);text-decoration:underline}
 :focus-visible{outline:3px solid #7fa374;outline-offset:2px}
@@ -52,9 +46,7 @@ li span{color:var(--sub);font-size:15px}
   <form id="form" hidden>
     <label class="label" for="name">이름</label>
     <select id="name"><option value="">이름을 골라 주세요</option></select>
-    <fieldset id="drinks" disabled><legend class="label">음료 (한 잔)</legend><p class="hint">누르면 바로 주문돼요. 다른 음료를 누르면 바뀌어요.</p><div id="menu"></div>
-      <button id="more" type="button">+ 메뉴 추가</button>
-      <div id="add" hidden><input id="new" maxlength="20" placeholder="예: 유자차 (따뜻)" aria-label="추가할 메뉴" enterkeyhint="done"><button id="put" type="button">추가</button></div></fieldset>
+    <fieldset id="drinks" disabled><legend class="label">음료 (한 잔)</legend><p class="hint">누르면 바로 주문돼요. 다른 음료를 누르면 바뀌어요.</p><div id="menu"></div></fieldset>
     <button id="cancel" type="button" hidden>주문 취소하기</button>
   </form>
   <p id="msg" role="status">불러오는 중이에요…</p>
@@ -91,31 +83,9 @@ function drinks() {
     const l = el('label'), r = el('input'); l.className = 'opt';
     r.type = 'radio'; r.name = 'drink'; r.value = m; r.addEventListener('change', () => order(m));
     l.append(r, el('span', m));
-    if (S.added.includes(m) && !Object.values(S.orders).includes(m)) {
-      const d = el('button', '지우기'); d.type = 'button'; d.className = 'del'; d.setAttribute('aria-label', m + ' 메뉴 지우기');
-      d.addEventListener('click', e => { e.preventDefault(); menuEdit({ remove: m }, `${m} 메뉴를 지웠어요.`); });
-      l.append(d);
-    }
     return l;
   }));
   mark(S.orders[$('name').value]);
-}
-function menuEdit(body, done) {
-  say('저장하는 중…'); $('put').disabled = true;
-  queue = queue.then(async () => {
-    try {
-      S = await call(body); drinks(); board(); say(done);
-      if (body.add) { $('new').value = ''; $('add').hidden = true; $('more').hidden = false; $('menu').lastChild.scrollIntoView({ block: 'center' }); }
-    } catch (e) {
-      say(e.message === 'used' ? '방금 누가 주문해서 지울 수 없어요.' : e.message === 'full' ? '메뉴를 더 추가할 수 없어요.' : '저장하지 못했어요. 다시 눌러 주세요.', true);
-    }
-    $('put').disabled = false;
-  });
-}
-function addMenu() {
-  const m = $('new').value.replace(/\s+/g, ' ').trim();
-  if (!m || $('put').disabled) return $('new').focus();
-  menuEdit({ add: m }, S.menu.includes(m) ? '이미 있는 메뉴예요. 위에서 골라 주세요.' : '추가했어요. 눌러서 주문해 주세요.');
 }
 function board() {
   const all = S.groups.flatMap(g => g[1]), done = all.filter(n => S.orders[n]);
@@ -155,9 +125,7 @@ function order(drink) {
     }
   });
 }
-$('form').addEventListener('submit', e => { e.preventDefault(); if (!$('add').hidden) addMenu(); });
-$('more').addEventListener('click', () => { $('more').hidden = true; $('add').hidden = false; $('new').focus(); });
-$('put').addEventListener('click', addMenu);
+$('form').addEventListener('submit', e => e.preventDefault());
 $('cancel').addEventListener('click', () => order(''));
 $('name').addEventListener('change', choose);
 
