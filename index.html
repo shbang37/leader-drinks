@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="리더세미나 음료 주문 ☕">
+<meta property="og:description" content="이름과 음료를 고르면 끝! 1월 1일(금) 13:00 티개더">
+<title>리더세미나 음료 주문</title>
+<style>
+:root{--ink:#26231f;--sub:#6d665d;--line:#ddd8d0;--bg:#f4f5f1;--card:#fff;--main:#2f4a2a;--soft:#e6eee1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:480px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:27px;line-height:1.3;margin:0 0 4px;letter-spacing:-.02em}
+.when{margin:0 0 24px;color:var(--sub)}
+.label{display:block;font-weight:700;margin:0 0 8px;padding:0}
+select{width:100%;height:54px;padding:0 14px;font:inherit;color:inherit;background:var(--card);border:1.5px solid var(--line);border-radius:12px;margin-bottom:24px}
+fieldset{border:0;margin:0 0 22px;padding:0}
+.opt{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer}
+.opt input{width:20px;height:20px;margin:0;accent-color:var(--main)}
+.opt:has(input:checked){border-color:var(--main);background:var(--soft);font-weight:700}
+button{font:inherit;cursor:pointer}
+#send{width:100%;height:56px;border:0;border-radius:12px;background:var(--main);color:#fff;font-weight:700;font-size:18px}
+#send:disabled{opacity:.45;cursor:default}
+#cancel{display:block;margin:10px auto 0;padding:10px;border:0;background:none;color:var(--sub);text-decoration:underline}
+:focus-visible{outline:3px solid #7fa374;outline-offset:2px}
+#msg{min-height:28px;margin:14px 0 0;text-align:center;font-weight:700}
+#msg.bad{color:#a62b1f}
+details{margin-top:28px;border-top:1.5px solid var(--line);padding-top:16px}
+summary{font-weight:700;cursor:pointer;padding:6px 0}
+ul{list-style:none;margin:10px 0 0;padding:0}
+li{padding:9px 0;border-bottom:1px solid var(--line)}
+li b{display:flex;justify-content:space-between}
+li span{color:var(--sub);font-size:15px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>리더세미나 음료 주문</h1>
+  <p class="when">1월 1일(금) 13:00 · 티개더</p>
+  <form id="form" hidden>
+    <label class="label" for="name">이름</label>
+    <select id="name"><option value="">이름을 골라 주세요</option></select>
+    <fieldset><legend class="label">음료 (한 잔)</legend><div id="menu"></div></fieldset>
+    <button id="send" type="submit" disabled>주문하기</button>
+    <button id="cancel" type="button" hidden>주문 취소하기</button>
+  </form>
+  <p id="msg" role="status">불러오는 중이에요…</p>
+  <details id="now" hidden><summary id="count"></summary><ul id="list"></ul></details>
+</main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbxvmoEehUL0kEj_GvhiMnQoG7b9joTtIKKWx2tXW47bK4pReuwVzxh92hPkvFuX1sAL/exec';
+const key = new URLSearchParams(location.search).get('k') || '';
+const $ = id => document.getElementById(id);
+let S = null, busy = false;
+
+function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
+function el(tag, text) { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; }
+function picked() { const r = document.querySelector('input[name=drink]:checked'); return r ? r.value : ''; }
+
+async function call(body) {
+  const r = await fetch(body ? API : API + '?k=' + encodeURIComponent(key),
+    body ? { method: 'POST', body: JSON.stringify({ k: key, ...body }) } : {});
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error);
+  return j;
+}
+function sync() {
+  const mine = S.orders[$('name').value];
+  $('send').disabled = busy || !$('name').value || !picked();
+  $('send').textContent = busy ? '보내는 중…' : mine ? '주문 바꾸기' : '주문하기';
+  $('cancel').hidden = !mine; $('cancel').disabled = busy;
+  $('name').disabled = busy;
+}
+function board() {
+  const all = S.groups.flatMap(g => g[1]), done = all.filter(n => S.orders[n]);
+  $('count').textContent = `주문 현황 (${done.length}/${all.length}명)`;
+  $('list').replaceChildren();
+  const row = (t, names) => {
+    if (!names.length) return;
+    const li = el('li'), b = el('b');
+    b.append(el('div', t), el('div', names.length + (t === '아직 안 고른 분' ? '명' : '잔')));
+    li.append(b, el('span', names.join(', '))); $('list').append(li);
+  };
+  S.menu.forEach(m => row(m, done.filter(n => S.orders[n] === m)));
+  row('아직 안 고른 분', all.filter(n => !S.orders[n]));
+  $('now').hidden = false;
+}
+function choose() {
+  const mine = S.orders[$('name').value];
+  document.querySelectorAll('input[name=drink]').forEach(r => { r.checked = r.value === mine; });
+  say(mine ? `${mine} 주문되어 있어요.` : '');
+  sync();
+}
+async function submit(drink) {
+  const name = $('name').value; if (!name || busy) return;
+  busy = true; say(''); sync();
+  try {
+    S = await call({ name, drink }); board();
+    if (!drink) document.querySelectorAll('input[name=drink]').forEach(r => { r.checked = false; });
+    say(drink ? `${name} 님, ${drink} 주문됐어요!` : '주문을 취소했어요.');
+  } catch (e) { say('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', true); }
+  busy = false; sync();
+}
+$('form').addEventListener('submit', e => { e.preventDefault(); if (picked()) submit(picked()); });
+$('cancel').addEventListener('click', () => submit(''));
+$('name').addEventListener('change', choose);
+
+(async () => {
+  if (!key) return say('단톡방에 올라온 링크로 다시 들어와 주세요.', true);
+  try { S = await call(); }
+  catch (e) { return say(e.message === 'key' ? '단톡방에 올라온 링크로 다시 들어와 주세요.' : '불러오지 못했어요. 새로고침해 주세요.', true); }
+  S.groups.forEach(([g, names]) => {
+    const o = el('optgroup'); o.label = g; names.forEach(n => o.append(new Option(n, n))); $('name').append(o);
+  });
+  S.menu.forEach(m => {
+    const l = el('label'), r = el('input'); l.className = 'opt';
+    r.type = 'radio'; r.name = 'drink'; r.value = m; r.addEventListener('change', sync);
+    l.append(r, el('span', m)); $('menu').append(l);
+  });
+  $('form').hidden = false; say(''); board(); sync();
+})();
+</script>
+</body>
+</html>
