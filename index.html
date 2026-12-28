@@ -111,7 +111,7 @@ function menuEdit(body, done) {
 function addMenu() {
   const m = $('new').value.replace(/\s+/g, ' ').trim();
   if (!m || $('put').disabled) return $('new').focus();
-  menuEdit({ add: m }, S.menu.includes(m) ? `${m}는 이미 있어요. 위에서 골라 주세요.` : `${m} 추가했어요. 눌러서 주문해 주세요.`);
+  menuEdit({ add: m }, S.menu.includes(m) ? '이미 있는 메뉴예요. 위에서 골라 주세요.' : `${m} 추가했어요. 눌러서 주문해 주세요.`);
 }
 function board() {
   const all = S.groups.flatMap(g => g[1]), done = all.filter(n => S.orders[n]);
