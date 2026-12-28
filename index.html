@@ -33,7 +33,7 @@ fieldset:disabled .opt{cursor:default}
 .hint{margin:-4px 0 10px;color:var(--sub);font-size:15px}
 #cancel{display:block;margin:0 auto;padding:10px;border:0;background:none;color:var(--sub);text-decoration:underline}
 :focus-visible{outline:3px solid #7fa374;outline-offset:2px}
-#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 36px);margin:0;padding:12px 20px;border-radius:14px;background:var(--main);color:#fff;text-align:center;font-weight:700}
+#msg{pointer-events:none;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 36px);margin:0;padding:12px 20px;border-radius:14px;background:var(--main);color:#fff;text-align:center;font-weight:700}
 #msg:empty{display:none}
 #msg.bad{background:#a62b1f}
 details{margin-top:28px;border-top:1.5px solid var(--line);padding-top:16px}
@@ -66,7 +66,11 @@ const key = new URLSearchParams(location.search).get('k') || '';
 const $ = id => document.getElementById(id);
 let S = null;
 
-function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
+let timer;
+function say(t, bad) {
+  clearTimeout(timer); $('msg').textContent = t; $('msg').className = bad ? 'bad' : '';
+  if (t && !bad && !t.endsWith('…')) timer = setTimeout(() => { $('msg').textContent = ''; }, 2500);
+}
 function el(tag, text) { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; }
 function mark(m) { document.querySelectorAll('input[name=drink]').forEach(r => { r.checked = r.value === m; }); }
 
@@ -101,7 +105,7 @@ function menuEdit(body, done) {
   queue = queue.then(async () => {
     try {
       S = await call(body); drinks(); board(); say(done);
-      if (body.add) { $('new').value = ''; $('add').hidden = true; $('more').hidden = false; }
+      if (body.add) { $('new').value = ''; $('add').hidden = true; $('more').hidden = false; $('menu').lastChild.scrollIntoView({ block: 'center' }); }
     } catch (e) {
       say(e.message === 'used' ? '방금 누가 주문해서 지울 수 없어요.' : e.message === 'full' ? '메뉴를 더 추가할 수 없어요.' : '저장하지 못했어요. 다시 눌러 주세요.', true);
     }
@@ -111,7 +115,7 @@ function menuEdit(body, done) {
 function addMenu() {
   const m = $('new').value.replace(/\s+/g, ' ').trim();
   if (!m || $('put').disabled) return $('new').focus();
-  menuEdit({ add: m }, S.menu.includes(m) ? '이미 있는 메뉴예요. 위에서 골라 주세요.' : `${m} 추가했어요. 눌러서 주문해 주세요.`);
+  menuEdit({ add: m }, S.menu.includes(m) ? '이미 있는 메뉴예요. 위에서 골라 주세요.' : '추가했어요. 눌러서 주문해 주세요.');
 }
 function board() {
   const all = S.groups.flatMap(g => g[1]), done = all.filter(n => S.orders[n]);
