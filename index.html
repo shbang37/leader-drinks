@@ -12,7 +12,7 @@
 :root{--ink:#26231f;--sub:#6d665d;--line:#ddd8d0;--bg:#f4f5f1;--card:#fff;--main:#2f4a2a;--soft:#e6eee1}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;-webkit-text-size-adjust:100%}
-main{max-width:480px;margin:0 auto;padding:28px 18px 48px}
+main{max-width:480px;margin:0 auto;padding:28px 18px 96px}
 h1{font-size:27px;line-height:1.3;margin:0 0 4px;letter-spacing:-.02em}
 .when{margin:0 0 24px;color:var(--sub)}
 .label{display:block;font-weight:700;margin:0 0 8px;padding:0}
@@ -22,12 +22,14 @@ fieldset{border:0;margin:0 0 22px;padding:0}
 .opt input{width:20px;height:20px;margin:0;accent-color:var(--main)}
 .opt:has(input:checked){border-color:var(--main);background:var(--soft);font-weight:700}
 button{font:inherit;cursor:pointer}
-#send{width:100%;height:56px;border:0;border-radius:12px;background:var(--main);color:#fff;font-weight:700;font-size:18px}
-#send:disabled{opacity:.45;cursor:default}
-#cancel{display:block;margin:10px auto 0;padding:10px;border:0;background:none;color:var(--sub);text-decoration:underline}
+fieldset:disabled{opacity:.45}
+fieldset:disabled .opt{cursor:default}
+.hint{margin:-4px 0 10px;color:var(--sub);font-size:15px}
+#cancel{display:block;margin:0 auto;padding:10px;border:0;background:none;color:var(--sub);text-decoration:underline}
 :focus-visible{outline:3px solid #7fa374;outline-offset:2px}
-#msg{min-height:28px;margin:14px 0 0;text-align:center;font-weight:700}
-#msg.bad{color:#a62b1f}
+#msg{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 36px);margin:0;padding:12px 20px;border-radius:14px;background:var(--main);color:#fff;text-align:center;font-weight:700}
+#msg:empty{display:none}
+#msg.bad{background:#a62b1f}
 details{margin-top:28px;border-top:1.5px solid var(--line);padding-top:16px}
 summary{font-weight:700;cursor:pointer;padding:6px 0}
 ul{list-style:none;margin:10px 0 0;padding:0}
@@ -44,8 +46,7 @@ li span{color:var(--sub);font-size:15px}
   <form id="form" hidden>
     <label class="label" for="name">이름</label>
     <select id="name"><option value="">이름을 골라 주세요</option></select>
-    <fieldset><legend class="label">음료 (한 잔)</legend><div id="menu"></div></fieldset>
-    <button id="send" type="submit" disabled>주문하기</button>
+    <fieldset id="drinks" disabled><legend class="label">음료 (한 잔)</legend><p class="hint">누르면 바로 주문돼요. 다른 음료를 누르면 바뀌어요.</p><div id="menu"></div></fieldset>
     <button id="cancel" type="button" hidden>주문 취소하기</button>
   </form>
   <p id="msg" role="status">불러오는 중이에요…</p>
@@ -55,11 +56,11 @@ li span{color:var(--sub);font-size:15px}
 const API = 'https://script.google.com/macros/s/AKfycbxvmoEehUL0kEj_GvhiMnQoG7b9joTtIKKWx2tXW47bK4pReuwVzxh92hPkvFuX1sAL/exec';
 const key = new URLSearchParams(location.search).get('k') || '';
 const $ = id => document.getElementById(id);
-let S = null, busy = false;
+let S = null;
 
 function say(t, bad) { $('msg').textContent = t; $('msg').className = bad ? 'bad' : ''; }
 function el(tag, text) { const e = document.createElement(tag); if (text != null) e.textContent = text; return e; }
-function picked() { const r = document.querySelector('input[name=drink]:checked'); return r ? r.value : ''; }
+function mark(m) { document.querySelectorAll('input[name=drink]').forEach(r => { r.checked = r.value === m; }); }
 
 async function call(body) {
   const r = await fetch(body ? API : API + '?k=' + encodeURIComponent(key),
@@ -69,11 +70,9 @@ async function call(body) {
   return j;
 }
 function sync() {
-  const mine = S.orders[$('name').value];
-  $('send').disabled = busy || !$('name').value || !picked();
-  $('send').textContent = busy ? '보내는 중…' : mine ? '주문 바꾸기' : '주문하기';
-  $('cancel').hidden = !mine; $('cancel').disabled = busy;
-  $('name').disabled = busy;
+  const name = $('name').value;
+  $('drinks').disabled = !name;
+  $('cancel').hidden = !S.orders[name];
 }
 function board() {
   const all = S.groups.flatMap(g => g[1]), done = all.filter(n => S.orders[n]);
@@ -90,23 +89,30 @@ function board() {
   $('now').hidden = false;
 }
 function choose() {
-  const mine = S.orders[$('name').value];
-  document.querySelectorAll('input[name=drink]').forEach(r => { r.checked = r.value === mine; });
-  say(mine ? `${mine} 주문되어 있어요.` : '');
-  sync();
+  const name = $('name').value, mine = S.orders[name];
+  try { localStorage.setItem('drink-name', name); } catch (e) {}
+  mark(mine); say(mine ? `지금 주문: ${mine}` : ''); sync();
 }
-async function submit(drink) {
-  const name = $('name').value; if (!name || busy) return;
-  busy = true; say(''); sync();
-  try {
-    S = await call({ name, drink }); board();
-    if (!drink) document.querySelectorAll('input[name=drink]').forEach(r => { r.checked = false; });
-    say(drink ? `${name} 님, ${drink} 주문됐어요!` : '주문을 취소했어요.');
-  } catch (e) { say('저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.', true); }
-  busy = false; sync();
+// 연달아 눌러도 순서대로 저장해서 마지막에 누른 것이 남는다.
+let queue = Promise.resolve(), last = 0;
+function order(drink) {
+  const name = $('name').value, no = ++last;
+  if (!name) return;
+  say('저장하는 중…');
+  queue = queue.then(async () => {
+    try {
+      const s = await call({ name, drink });
+      S = s; board(); sync();
+      if (no === last && $('name').value === name) { mark(drink); say(drink ? `${name} 님, ${drink} 주문됐어요!` : '주문을 취소했어요.'); }
+    } catch (e) {
+      if (no !== last) return;
+      if ($('name').value === name) mark(S.orders[name]);
+      say(`${name} 님 주문을 저장하지 못했어요. 다시 눌러 주세요.`, true);
+    }
+  });
 }
-$('form').addEventListener('submit', e => { e.preventDefault(); if (picked()) submit(picked()); });
-$('cancel').addEventListener('click', () => submit(''));
+$('form').addEventListener('submit', e => e.preventDefault());
+$('cancel').addEventListener('click', () => order(''));
 $('name').addEventListener('change', choose);
 
 (async () => {
@@ -118,10 +124,13 @@ $('name').addEventListener('change', choose);
   });
   S.menu.forEach(m => {
     const l = el('label'), r = el('input'); l.className = 'opt';
-    r.type = 'radio'; r.name = 'drink'; r.value = m; r.addEventListener('change', sync);
+    r.type = 'radio'; r.name = 'drink'; r.value = m; r.addEventListener('change', () => order(m));
     l.append(r, el('span', m)); $('menu').append(l);
   });
-  $('form').hidden = false; say(''); board(); sync();
+  $('form').hidden = false; say(''); board();
+  let saved = ''; try { saved = localStorage.getItem('drink-name') || ''; } catch (e) {}
+  if (S.groups.some(g => g[1].includes(saved))) $('name').value = saved;
+  if ($('name').value) choose(); else sync();
 })();
 </script>
 </body>
